@@ -18,6 +18,8 @@ It uses comrak's defaults out of the box, which comrak documents as compliant wi
 
 ## Installation
 
+For this fork’s Ruby 4.1 binaries, see [Native builds](native/README.md).
+
 Add this line to your application's Gemfile:
 
     gem 'commonmarker'

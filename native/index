@@ -1,0 +1,25 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "rubygems/package"
+require_relative "../lib/commonmarker/version"
+
+# Keep the platform gems intact. Bundler locks their exact checksums.
+platforms = %w[aarch64-linux arm64-darwin x86_64-linux]
+gems = ARGV.to_h do |path|
+  spec = Gem::Package.new(path).spec
+  unless spec.name == "commonmarker" && spec.version.to_s == Commonmarker::VERSION &&
+      spec.extensions.empty? && spec.files.any? { |file| file.start_with?("lib/commonmarker/4.1/commonmarker.") }
+    abort "Unexpected native gem: #{path}"
+  end
+
+  target = File.join("native/gems", spec.file_name)
+  abort "Already published: #{target}" if File.exist?(target)
+  [spec.platform.to_s, [path, target]]
+end
+abort "Pass one gem for each of #{platforms.join(", ")}" unless gems.keys.sort == platforms && ARGV.size == gems.size
+
+FileUtils.mkdir_p("native/gems")
+gems.each_value { |path, target| FileUtils.cp(path, target) }
+system("gem", "generate_index", "--compact", "--directory", "native", exception: true)
