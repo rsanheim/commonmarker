@@ -1,0 +1,4 @@
+---
+3.1.0.1-aarch64-linux |checksum:BXSuAJLH61nSCHr70+N5IiwVU/7YTnDFRzCWox9B124=,ruby:< 4.2.dev&>= 3.2,rubygems:>= 3.4
+3.1.0.1-arm64-darwin |checksum:B+wiqxitfBrMxpDpJcEW6bjCY5PuqYGMfcgaPVCcC8U=,ruby:< 4.2.dev&>= 3.2,rubygems:>= 3.4
+3.1.0.1-x86_64-linux |checksum:gEAm756PgFpsRqpM1yB/HpAqerZaA3LsJXe50Utn5WA=,ruby:< 4.2.dev&>= 3.2,rubygems:>= 3.4

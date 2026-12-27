@@ -2,14 +2,64 @@ name: Test Build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [build/ruby-4.1-native-gems]
+    paths-ignore: ["native/**", "**/*.md"]
   pull_request:
     paths:
       - "lib/commonmarker/version.rb"
 
+permissions:
+  contents: read
+
+# gjtorikian/actions' ruby_rust_test_build.yml cannot override the dock image.
+# Keep its cross-gem and test-gem-build steps until oxidize-rb/actions#75 lands.
 jobs:
   build:
-    uses: gjtorikian/actions/.github/workflows/ruby_rust_test_build.yml@main
-    secrets:
-      gh_token: ${{ secrets.GITHUB_TOKEN }}
-    with:
-      include_musl: true
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86_64-linux, aarch64-linux, arm64-darwin]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.0"
+      - name: Use final Ruby 4.1 cross builds
+        run: script/dock-image "${{ matrix.platform }}" >> "$GITHUB_ENV"
+      - uses: oxidize-rb/actions/cross-gem@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1.5.0
+        id: cross-gem
+        with:
+          platform: ${{ matrix.platform }}
+      - uses: oxidize-rb/actions/test-gem-build@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1.5.0
+        with:
+          platform: ${{ matrix.platform }}
+          ruby-versions: "3.2,3.3,3.4,4.0,4.1"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gem-${{ matrix.platform }}
+          path: ${{ steps.cross-gem.outputs.gem-path }}
+          if-no-files-found: error
+
+  load:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: x86_64-linux, os: ubuntu-latest}
+          - {platform: aarch64-linux, os: ubuntu-24.04-arm}
+          - {platform: arm64-darwin, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: gem-${{ matrix.platform }}
+      - run: gem install --local --no-document ./*.gem
+      - run: ruby -rcommonmarker -e 'abort unless Commonmarker.to_html("hi") == "<p>hi</p>\n"'

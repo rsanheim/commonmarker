@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+
+# rb-sys's 1.13 images still contain 4.1.0-preview1 (oxidize-rb/rb-sys#819).
+# Use the same recipes on the first dock release with final Ruby 4.1 headers.
+platform=${1:?Pass a rake-compiler-dock platform}
+base=1.13.0
+recipe=89f7dd964034567155c3dbf9a296402058659a1e
+image="commonmarker-dock/$platform:$base"
+context=$(mktemp -d)
+trap 'rm -rf "$context"' EXIT
+curl -fsSL --retry 4 "https://codeload.github.com/oxidize-rb/rb-sys/tar.gz/$recipe" |
+  tar -xz -C "$context" --strip-components=2 "rb-sys-$recipe/docker"
+
+# Let rb-sys's osxcross-shebang.sh identify the compiler wrappers on macOS.
+sed -e "s|^FROM .*|FROM ghcr.io/rake-compiler/rake-compiler-dock-image:$base-mri-$platform|" \
+    -e 's/install_packages libclang-dev/install_packages file libclang-dev/' \
+    "$context/Dockerfile.$platform" > "$context/Dockerfile"
+if [[ "$platform" == *-darwin ]]; then
+  # shellcheck disable=SC2016 # Docker expands PATH in the image.
+  echo 'ENV PATH="/opt/osxcross/target/bin:$PATH"' >> "$context/Dockerfile"
+fi
+docker build --platform linux/amd64 -t "$image" "$context" >&2
+
+# rb_sys 0.9.130 pins the host resolver to dock 1.12. Read the actual patch
+# versions from the image and pass them through rb-sys-dock's environment.
+versions=$(docker run --rm --platform linux/amd64 "$image" printenv RUBY_CC_VERSION)
+echo "RCD_IMAGE=$image"
+echo "RUBY_CC_VERSION=${versions%%:3.1.*}"
